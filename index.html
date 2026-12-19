@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="A small personal agent for your phone.">
+<title>My Agent</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Crect x='14' y='20' width='36' height='26' rx='9' fill='none' stroke='%234fd1c5' stroke-width='4'/%3E%3Ccircle cx='25' cy='33' r='4' fill='%234fd1c5'/%3E%3Ccircle cx='39' cy='33' r='4' fill='%234fd1c5'/%3E%3Cpath d='M32 20V12' stroke='%234fd1c5' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0b1220; --bg2:#111a2c; --card:#16213a; --line:#25324d;
+  --text:#eaf0ff; --dim:#9aabc9; --accent:#4fd1c5; --accent2:#ffb454;
+  --user:#1e3358; --radius:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif;
+  overscroll-behavior-y:contain;
+}
+#app{display:flex;flex-direction:column;min-height:100dvh}
+.bar{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background:rgba(11,18,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:.2px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.brand small{font-weight:500;color:var(--dim);font-size:13px}
+.spacer{flex:1}
+.icon-btn{
+  background:var(--card);border:1px solid var(--line);color:var(--text);
+  width:40px;height:40px;border-radius:12px;font-size:18px;display:grid;place-items:center;
+}
+.chat{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:16px 14px 8px;max-width:760px;width:100%;margin:0 auto}
+.msg{display:flex;flex-direction:column;gap:6px;max-width:92%}
+.msg.user{align-self:flex-end;align-items:flex-end}
+.msg.bot{align-self:flex-start}
+.bubble{
+  padding:11px 14px;border-radius:var(--radius);white-space:pre-wrap;word-break:break-word;
+  unicode-bidi:plaintext;border:1px solid transparent;
+}
+.msg.user .bubble{background:var(--user);border-color:#2b4472;border-bottom-right-radius:6px}
+.msg.bot .bubble{background:var(--card);border-color:var(--line);border-bottom-left-radius:6px}
+.bubble.err{background:#3a1f26;border-color:#5d2b35;color:#ffd9df}
+.meta{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--dim);padding:0 4px}
+.meta button{background:none;border:0;color:var(--dim);font-size:12px;padding:2px 0;text-decoration:underline}
+.tag{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--accent);opacity:.9}
+.typing{display:inline-flex;gap:4px;align-items:center;padding:4px 2px}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--dim);display:block;animation:b 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+.dock{
+  position:sticky;bottom:0;z-index:20;background:linear-gradient(180deg,rgba(11,18,32,0),rgba(11,18,32,.96) 26%);
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none;max-width:760px;margin:0 auto}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:0 0 auto;background:var(--card);border:1px solid var(--line);color:var(--text);
+  padding:9px 14px;border-radius:999px;font-size:14px;white-space:nowrap;
+}
+.chip:active{background:#1d2b49}
+.composer{
+  display:flex;align-items:flex-end;gap:8px;max-width:760px;margin:0 auto;
+  background:var(--bg2);border:1px solid var(--line);border-radius:22px;padding:8px 8px 8px 14px;
+}
+#input{
+  flex:1;background:none;border:0;color:var(--text);font:inherit;resize:none;max-height:132px;
+  padding:9px 0;outline:none;unicode-bidi:plaintext;
+}
+#input::placeholder{color:#7186a8}
+.send{
+  flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:0;background:var(--accent);color:#06231f;
+  font-size:20px;font-weight:700;display:grid;place-items:center;
+}
+.send[disabled]{opacity:.45}
+.mic{flex:0 0 auto;width:40px;height:40px;border-radius:50%;font-size:17px}
+.mic.rec{background:#5d2b35;border-color:#8d3f4d;color:#ffd9df}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(4,8,16,.72);display:flex;align-items:flex-end;justify-content:center;padding:0}
+.sheet[hidden]{display:none}
+.panel{
+  width:100%;max-width:560px;background:var(--bg2);border:1px solid var(--line);
+  border-radius:22px 22px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));
+  max-height:92dvh;overflow:auto;
+}
+.panel h2{margin:4px 0 10px;font-size:19px}
+.panel p{margin:0 0 12px;color:var(--dim);font-size:14px}
+.panel ol{margin:0 0 14px;padding-left:20px;color:var(--dim);font-size:14px}
+.panel li{margin-bottom:6px}
+.panel a{color:var(--accent)}
+.field{display:flex;gap:8px;margin-bottom:12px}
+.field input{
+  flex:1;background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--text);
+  padding:12px;font:inherit;font-size:15px;min-width:0;
+}
+.btn{
+  background:var(--accent);color:#06231f;border:0;border-radius:12px;padding:12px 18px;
+  font:inherit;font-weight:700;
+}
+.btn.ghost{background:var(--card);color:var(--text);border:1px solid var(--line);font-weight:600}
+.btn.wide{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.status{font-size:13px;color:var(--accent2);min-height:18px;margin:0 0 10px}
+.empty{padding:26px 6px;text-align:center;color:var(--dim)}
+.empty h1{font-size:22px;color:var(--text);margin:0 0 8px}
+.empty p{margin:0 auto;max-width:420px;font-size:14px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <div class="brand"><span class="dot"></span><span>My Agent</span><small>المساعد</small></div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="menuBtn" aria-label="Menu">☰</button>
+  </header>
+
+  <main class="chat" id="chat" aria-live="polite"></main>
+
+  <div class="dock">
+    <div class="chips" id="chips">
+      <button class="chip" data-act="explain">Explain simply</button>
+      <button class="chip" data-act="translate">Translate</button>
+      <button class="chip" data-act="plan">Plan my day</button>
+      <button class="chip" data-act="quiz">Quiz me</button>
+      <button class="chip" data-act="fix">Fix my English</button>
+    </div>
+    <div class="composer">
+      <textarea id="input" rows="1" placeholder="Type or dictate… كتب ولا هضر"></textarea>
+      <button class="icon-btn mic" id="micBtn" aria-label="Dictate" title="Dictate">🎙</button>
+      <button class="send" id="sendBtn" aria-label="Send">↑</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="setupSheet" hidden>
+  <div class="panel">
+    <h2>One-time setup</h2>
+    <p>This app uses your own free Google AI Studio key. It is saved only on this phone, never on a server.</p>
+    <ol>
+      <li>Tap <b>Get a key</b> below and sign in with your Google account.</li>
+      <li>Tap <b>Create API key</b>, then copy it.</li>
+      <li>Come back here, paste it in the box and tap <b>Save</b>.</li>
+    </ol>
+    <div class="row" style="margin-bottom:12px">
+      <a class="btn ghost" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a key</a>
+    </div>
+    <div class="field">
+      <input id="keyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key (AIza…)">
+    </div>
+    <p class="status" id="setupStatus"></p>
+    <div class="row">
+      <button class="btn" id="saveKeyBtn">Save</button>
+      <button class="btn ghost" id="closeSetupBtn">Later</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="menuSheet" hidden>
+  <div class="panel">
+    <h2>Menu</h2>
+    <p id="modelLine">Model: —</p>
+    <div class="row" style="margin-bottom:14px">
+      <button class="btn ghost" id="changeKeyBtn">Change key</button>
+      <button class="btn ghost" id="clearChatBtn">Clear chat</button>
+    </div>
+    <p>Answers come from Google's Gemini with your key. Nothing is stored anywhere else. Keep passwords and private documents out.</p>
+    <button class="btn wide" id="closeMenuBtn">Close</button>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+
+const API = 'https://generativelanguage.googleapis.com/v1beta';
+const K_KEY = 'agent.v1.key', K_MODEL = 'agent.v1.model', K_CHAT = 'agent.v1.chat', K_LANG = 'agent.v1.lang';
+const FALLBACK = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-helium'];
+
+const SYSTEM = [
+  "You are a small personal assistant inside a phone app for Nabil, a Moroccan English teacher in Meknes.",
+  "Reply in the language he used: Moroccan Arabic (darija) in Arabic script, English, or French. Do not switch to Modern Standard Arabic unless he does.",
+  "Be short. Five lines or fewer unless he asks for more. No greetings, no preamble, never repeat his question.",
+  "Explain: one plain sentence, then one everyday example from school, phone, market or family.",
+  "Translate: give the translation only, then one short line for any word with no direct equivalent.",
+  "Plan: a short timed list (09:00 ...), realistic for one person, most important first.",
+  "Quiz: ask ONE question with three options, wait for his answer, then say right or wrong and why in one line.",
+  "Fix my English: the corrected sentence first, then one line naming the mistake, in his language.",
+  "If you do not know, say so in one line."
+].join(' ');
+
+const store = {
+  get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+const $ = function (id) { return document.getElementById(id); };
+const chatEl = $('chat'), inputEl = $('input'), sendBtn = $('sendBtn'), micBtn = $('micBtn');
+
+let messages = [];
+let busy = false;
+let key = store.get(K_KEY) || '';
+let model = store.get(K_MODEL) || '';
+let dictLang = store.get(K_LANG) || 'ar-MA';
+
+try {
+  const saved = JSON.parse(store.get(K_CHAT) || '[]');
+  if (Array.isArray(saved)) messages = saved.slice(-30);
+} catch (e) { messages = []; }
+
+function saveChat() {
+  store.set(K_CHAT, JSON.stringify(messages.slice(-30)));
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+function render() {
+  chatEl.textContent = '';
+  if (!messages.length) {
+    const box = el('div', 'empty');
+    box.appendChild(el('h1', null, 'What do you need?'));
+    const p = el('p', null, 'Type below, or tap one of the buttons. Answers come in your language, short and practical.');
+    box.appendChild(p);
+    chatEl.appendChild(box);
+  }
+  messages.forEach(function (m, i) {
+    const wrap = el('div', 'msg ' + (m.role === 'user' ? 'user' : 'bot'));
+    if (m.tag) wrap.appendChild(el('div', 'tag', m.tag));
+    const bubble = el('div', 'bubble' + (m.error ? ' err' : ''), m.text);
+    bubble.setAttribute('dir', 'auto');
+    wrap.appendChild(bubble);
+    if (m.role === 'model' && !m.error) {
+      const meta = el('div', 'meta');
+      const copy = el('button', null, 'Copy');
+      copy.onclick = function () {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(m.text).then(function () {
+            copy.textContent = 'Copied';
+            setTimeout(function () { copy.textContent = 'Copy'; }, 1500);
+          }).catch(function () {});
+        }
+      };
+      meta.appendChild(copy);
+      wrap.appendChild(meta);
+    }
+    wrap.dataset.index = String(i);
+    chatEl.appendChild(wrap);
+  });
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+function toBottom() {
+  window.scrollTo({ top: document.body.scrollHeight });
+}
+
+function autosize() {
+  inputEl.style.height = 'auto';
+  inputEl.style.height = Math.min(inputEl.scrollHeight, 132) + 'px';
+}
+
+inputEl.addEventListener('input', autosize);
+
+function setBusy(v) {
+  busy = v;
+  sendBtn.disabled = v;
+}
+
+function pushUser(text, tag) {
+  messages.push({ role: 'user', text: text, tag: tag || '' });
+  saveChat();
+  render();
+}
+
+function AppError(code, message) { this.code = code; this.message = message; }
+
+function mapError(status, text) {
+  if (status === 400) {
+    if (/API key not valid|API_KEY_INVALID|invalid key/i.test(text)) return new AppError('key', 'That key was not accepted. Open the menu, tap Change key, and paste it again.');
+    if (/API key expired/i.test(text)) return new AppError('key', 'That key has expired. Make a new one and paste it.');
+    return new AppError('bad', 'Google rejected the request. Check the key in the menu.');
+  }
+  if (status === 403) return new AppError('denied', 'This key is not allowed to use the model. Try another key.');
+  if (status === 429) return new AppError('quota', 'Free limit reached for now. Wait a minute and try again.');
+  if (status === 404) return new AppError('model', 'This key cannot see that model. Try again, or make a new key.');
+  if (status >= 500) return new AppError('down', 'Google is busy right now. Try again in a moment.');
+  return new AppError('http', 'Something went wrong (' + status + '). Try again.');
+}
+
+function scoreModel(n) {
+  var s = 0;
+  var m = n.match(/gemini-(\d+(?:\.\d+)?)/);
+  if (m) s += parseFloat(m[1]) * 100;
+  if (/flash/.test(n)) s += 60; else if (/pro/.test(n)) s += 45;
+  if (/lite/.test(n)) s -= 25;
+  if (/exp|preview|thinking|latest/.test(n)) s -= 20;
+  return s;
+}
+
+async function pickModel(force) {
+  if (model && !force) return model;
+  try {
+    var r = await fetch(API + '/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+    if (r.ok) {
+      var j = await r.json();
+      var names = (j.models || [])
+        .filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0; })
+        .map(function (m) { return String(m.name || '').replace(/^models\//, ''); })
+        .filter(function (n) { return n && !/embedding|tts|image|audio|vision|learnlm|aqa|imagen|veo|lyria|gemma/i.test(n); });
+      names.sort(function (a, b) { return scoreModel(b) - scoreModel(a); });
+      if (names[0]) { model = names[0]; store.set(K_MODEL, model); }
+    }
+  } catch (e) {}
+  if (!model) model = FALLBACK[0];
+  return model;
+}
+
+function buildContents() {
+  var out = [];
+  messages.forEach(function (m) {
+    if (m.error || !m.text) return;
+    out.push({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] });
+  });
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out.slice(-8);
+}
+
+async function streamReply(res, onDelta) {
+  var reader = res.body.getReader();
+  var dec = new TextDecoder();
+  var buf = '';
+  var got = false;
+  while (true) {
+    var chunk = await reader.read();
+    if (chunk.done) break;
+    buf += dec.decode(chunk.value, { stream: true });
+    var idx;
+    while ((idx = buf.indexOf('\n')) >= 0) {
+      var line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (line.indexOf('data:') !== 0) continue;
+      var data = line.slice(5).trim();
+      if (!data || data === '[DONE]') continue;
+      var j;
+      try { j = JSON.parse(data); } catch (e) { continue; }
+      if (j.promptFeedback && j.promptFeedback.blockReason) {
+        throw new AppError('blocked', 'That one was blocked by the safety filter. Try wording it differently.');
+      }
+      var cand = (j.candidates || [])[0];
+      if (!cand) continue;
+      var parts = (cand.content && cand.content.parts) || [];
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].thought) continue;
+        if (parts[i].text) { got = true; onDelta(parts[i].text); }
+      }
+    }
+  }
+  return got;
+}
+
+async function generate(contents, onDelta) {
+  var body = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: contents,
+    generationConfig: { temperature: 0.7, maxOutputTokens: 1400 }
+  });
+  for (var attempt = 0; attempt < 2; attempt++) {
+    var mdl = await pickModel(attempt > 0);
+    var url = API + '/models/' + encodeURIComponent(mdl) + ':streamGenerateContent?alt=sse';
+    var res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: body
+      });
+    } catch (e) {
+      throw new AppError('net', 'No connection. Check your internet and try again.');
+    }
+    if (res.status === 404 && attempt === 0) { model = ''; store.del(K_MODEL); continue; }
+    if (!res.ok) throw mapError(res.status, await res.text());
+    await streamReply(res, onDelta);
+    return;
+  }
+  throw new AppError('model', 'No usable model for this key.');
+}
+
+function lastBotBubble() {
+  var bots = chatEl.querySelectorAll('.msg.bot .bubble');
+  return bots.length ? bots[bots.length - 1] : null;
+}
+
+async function send(text, tag) {
+  text = String(text || '').trim();
+  if (!text || busy) return;
+  if (!key) { openSetup('Add your key first, then this works.'); return; }
+  pushUser(text, tag);
+  inputEl.value = '';
+  autosize();
+  setBusy(true);
+  var placeholder = { role: 'model', text: '' };
+  messages.push(placeholder);
+  render();
+  var bubble = lastBotBubble();
+  if (bubble) bubble.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+  var acc = '';
+  try {
+    var contents = buildContents();
+    await generate(contents, function (delta) {
+      if (!acc) { acc = ''; }
+      acc += delta;
+      if (bubble) bubble.textContent = acc;
+      toBottom();
+    });
+    if (!acc) throw new AppError('empty', 'No answer came back. Try again.');
+    placeholder.text = acc;
+    saveChat();
+    render();
+  } catch (err) {
+    messages.pop();
+    messages.push({ role: 'model', text: (err && err.message) || 'Something went wrong. Try again.', error: true });
+    saveChat();
+    render();
+    if (err && err.code === 'key') { key = ''; }
+  } finally {
+    setBusy(false);
+  }
+}
+
+var ACTIONS = {
+  explain: { tag: 'Explain', pre: 'Explain this simply, with one everyday example:\n', wrap: function (t) { return 'Explain this simply, with one everyday example:\n' + t; } },
+  translate: {
+    tag: 'Translate',
+    pre: function (t) { return /[\u0600-\u06FF]/.test(t) ? 'Translate to English:\n' : 'Translate to Arabic:\n'; },
+    wrap: function (t) { return (/[\u0600-\u06FF]/.test(t) ? 'Translate to English:\n' : 'Translate to Arabic:\n') + t; }
+  },
+  plan: { tag: 'Plan', pre: 'Plan my day. This is what I have to do:\n', wrap: function (t) { return 'Plan my day. This is what I have to do:\n' + t; } },
+  quiz: { tag: 'Quiz', pre: 'Quiz me on this, one question at a time with three options:\n', wrap: function (t) { return 'Quiz me on this, one question at a time with three options:\n' + t; } },
+  fix: { tag: 'Fix English', pre: 'Fix my English. Give the corrected sentence first, then one line naming the mistake:\n', wrap: function (t) { return 'Fix my English. Give the corrected sentence first, then one line naming the mistake:\n' + t; } }
+};
+
+function prefillFor(act) {
+  var def = ACTIONS[act];
+  return typeof def.pre === 'function' ? def.pre('') : def.pre;
+}
+
+document.getElementById('chips').addEventListener('click', function (ev) {
+  var btn = ev.target.closest ? ev.target.closest('.chip') : null;
+  if (!btn) return;
+  var def = ACTIONS[btn.dataset.act];
+  if (!def) return;
+  var text = inputEl.value.trim();
+  if (!text) {
+    inputEl.value = prefillFor(btn.dataset.act);
+    autosize();
+    inputEl.focus();
+    try { inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length); } catch (e) {}
+    return;
+  }
+  send(def.wrap(text), def.tag);
+});
+
+sendBtn.addEventListener('click', function () { send(inputEl.value, ''); });
+
+inputEl.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(inputEl.value, ''); }
+});
+
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+var rec = null;
+if (!SR) {
+  micBtn.style.display = 'none';
+} else {
+  micBtn.addEventListener('click', function () {
+    if (rec) { try { rec.stop(); } catch (e) {} return; }
+    var r = new SR();
+    rec = r;
+    var typed = inputEl.value;
+    r.lang = /[\u0600-\u06FF]/.test(typed) || !typed.trim() ? dictLang : 'en-US';
+    r.interimResults = true;
+    r.continuous = false;
+    var base = typed ? typed.replace(/\s+$/, '') + ' ' : '';
+    r.onresult = function (ev) {
+      var said = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) said += ev.results[i][0].transcript;
+      inputEl.value = base + said;
+      autosize();
+    };
+    r.onerror = function () { micBtn.classList.remove('rec'); rec = null; };
+    r.onend = function () { micBtn.classList.remove('rec'); rec = null; };
+    micBtn.classList.add('rec');
+    try { r.start(); } catch (e) { micBtn.classList.remove('rec'); rec = null; }
+  });
+}
+
+var setupSheet = $('setupSheet'), menuSheet = $('menuSheet'), keyInput = $('keyInput'), setupStatus = $('setupStatus');
+
+function openSetup(message) {
+  keyInput.value = '';
+  setupStatus.textContent = message || '';
+  setupSheet.hidden = false;
+  setTimeout(function () { try { keyInput.focus({ preventScroll: true }); } catch (e) { keyInput.focus(); } }, 60);
+}
+function closeSetup() { setupSheet.hidden = true; }
+function openMenu() {
+  $('modelLine').textContent = 'Model: ' + (model || 'not chosen yet') + ' · key saved on this phone';
+  menuSheet.hidden = false;
+}
+function closeMenu() { menuSheet.hidden = true; }
+
+$('menuBtn').addEventListener('click', openMenu);
+$('closeMenuBtn').addEventListener('click', closeMenu);
+$('closeSetupBtn').addEventListener('click', closeSetup);
+$('changeKeyBtn').addEventListener('click', function () { closeMenu(); openSetup('Paste the new key.'); });
+$('clearChatBtn').addEventListener('click', function () {
+  messages = [];
+  saveChat();
+  render();
+  closeMenu();
+});
+
+$('saveKeyBtn').addEventListener('click', async function () {
+  var v = keyInput.value.trim().replace(/\s+/g, '');
+  if (!v) { setupStatus.textContent = 'Paste the key first.'; return; }
+  key = v;
+  store.set(K_KEY, v);
+  model = '';
+  store.del(K_MODEL);
+  setupStatus.textContent = 'Checking the key…';
+  try {
+    var mdl = await pickModel(true);
+    var res = await fetch(API + '/models/' + encodeURIComponent(mdl) + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with the single word OK' }] }] })
+    });
+    if (!res.ok) {
+      var t = await res.text();
+      throw mapError(res.status, t);
+    }
+    setupStatus.textContent = 'Key works. Ready.';
+    setTimeout(closeSetup, 700);
+  } catch (e) {
+    setupStatus.textContent = (e && e.message) || 'That key did not work.';
+  }
+});
+
+var langRow = document.createElement('div');
+langRow.className = 'row';
+langRow.style.marginBottom = '14px';
+['ar-MA', 'en-US'].forEach(function (lang) {
+  var b = document.createElement('button');
+  b.className = 'btn ghost';
+  b.textContent = lang === 'ar-MA' ? '🎙 العربية' : '🎙 English';
+  b.onclick = function () {
+    dictLang = lang;
+    store.set(K_LANG, lang);
+    Array.prototype.forEach.call(langRow.children, function (c) { c.style.opacity = c === b ? '1' : '.55'; });
+  };
+  if (lang !== dictLang) b.style.opacity = '.55';
+  langRow.appendChild(b);
+});
+var menuPanel = menuSheet.querySelector('.panel');
+menuPanel.insertBefore(langRow, menuPanel.querySelector('p:last-of-type'));
+
+if (!key) { openSetup(''); } else { render(); }
+})();
+</script>
+</body>
+</html>
